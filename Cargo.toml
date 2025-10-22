@@ -1,0 +1,10 @@
+[package]
+name = "mcorerust"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tokio = { version = "1.0", features = ["full"] }
+bytes = "1.0"
+flate2 = "1.0"
+byteorder = "1.4"
