@@ -288,6 +288,27 @@ pub mod serverbound {
             })
         }
     }
+
+    /// [Serverbound] Chat Message пакет - сообщение чата от клиента
+    /// Packet ID: 0x02 (в состоянии Play)
+    #[derive(Debug, Clone)]
+    pub struct ChatMessage {
+        pub message: String,  // Текст сообщения (максимум 256 символов)
+    }
+
+    impl Packet for ChatMessage {
+        fn packet_id() -> i32 { 0x02 }
+
+        fn serialize(&self, buf: &mut BytesMut) -> Result<()> {
+            write_string_to_buf(buf, &self.message);
+            Ok(())
+        }
+
+        fn deserialize(buf: &mut BytesMut) -> Result<Self> {
+            let message = read_string_from_buf(buf)?;
+            Ok(Self { message })
+        }
+    }
 }
 
 // ============================================================================
@@ -581,6 +602,30 @@ pub mod clientbound {
                 data,
                 block_entities,
             })
+        }
+    }
+
+    /// [Clientbound] Chat Message пакет - сообщение чата от сервера к клиенту
+    /// Packet ID: 0x0F (в состоянии Play)
+    #[derive(Debug, Clone)]
+    pub struct ChatMessage {
+        pub json_data: String,  // JSON данные сообщения
+        pub position: u8,       // Позиция сообщения (0 = чат, 1 = системное сообщение, 2 = action bar)
+    }
+
+    impl Packet for ChatMessage {
+        fn packet_id() -> i32 { 0x0F }
+
+        fn serialize(&self, buf: &mut BytesMut) -> Result<()> {
+            write_string_to_buf(buf, &self.json_data);
+            buf.put_u8(self.position);
+            Ok(())
+        }
+
+        fn deserialize(buf: &mut BytesMut) -> Result<Self> {
+            let json_data = read_string_from_buf(buf)?;
+            let position = buf.get_u8();
+            Ok(Self { json_data, position })
         }
     }
 }

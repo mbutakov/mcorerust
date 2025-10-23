@@ -4,6 +4,8 @@
 use bytes::{BytesMut, BufMut};
 use crate::network::varint::write_varint_to_buf;
 use crate::network::packet::clientbound::ChunkData;
+use crate::core::tick::Tickable;
+use crate::{log_world, utils::LogLevel};
 
 /// Минимальная секция чанка (16x16x16 блоков)
 #[derive(Debug, Clone)]
@@ -48,6 +50,7 @@ pub struct Chunk {
 impl Chunk {
     /// Создает полностью пустой чанк (только воздух)
     pub fn empty(x: i32, z: i32) -> Self {
+        log_world!(LogLevel::Info, "Создание пустого чанка в координатах ({}, {})", x, z);
         Self {
             x,
             z,
@@ -58,6 +61,7 @@ impl Chunk {
 
     /// Создает чанк с одним слоем земли на Y=0
     pub fn with_ground(x: i32, z: i32) -> Self {
+        log_world!(LogLevel::Info, "Создание чанка с землей в координатах ({}, {})", x, z);
         let mut section = ChunkSection::empty();
         
         // Заполняем нижний слой (Y=0) блоками земли
@@ -67,6 +71,8 @@ impl Chunk {
                 section.blocks[index] = 2; // Grass Block ID = 2
             }
         }
+
+        log_world!(LogLevel::Debug, "Заполнен нижний слой чанка ({}, {}) блоками земли", x, z);
 
         Self {
             x,
@@ -78,6 +84,8 @@ impl Chunk {
 
     /// Сериализует чанк в формат пакета Chunk Data (0x20)
     pub fn serialize_packet(&self) -> BytesMut {
+        log_world!(LogLevel::Debug, "Сериализация чанка ({}, {}) в пакет", self.x, self.z);
+        
         let mut buf = BytesMut::new();
 
         // Packet ID для Chunk Data в протоколе 1.12.2
@@ -126,11 +134,14 @@ impl Chunk {
         // Количество блочных сущностей (всегда 0 для минимального чанка)
         write_varint_to_buf(&mut buf, 0);
 
+        log_world!(LogLevel::Debug, "Завершена сериализация чанка ({}, {}), размер пакета: {} байт", self.x, self.z, buf.len());
         buf
     }
 
     /// Создает ChunkData пакет для отправки клиенту
     pub fn to_packet(&self) -> ChunkData {
+        log_world!(LogLevel::Debug, "Создание ChunkData пакета для чанка ({}, {})", self.x, self.z);
+        
         // Сериализуем данные секций
         let mut section_data = Vec::new();
         
@@ -153,6 +164,8 @@ impl Chunk {
         // Биомы (только если Ground-Up Continuous = true)
         section_data.extend_from_slice(&self.biomes);
 
+        log_world!(LogLevel::Debug, "ChunkData пакет для чанка ({}, {}) готов, размер данных: {} байт", self.x, self.z, section_data.len());
+
         ChunkData {
             chunk_x: self.x,
             chunk_z: self.z,
@@ -161,6 +174,20 @@ impl Chunk {
             data: section_data,
             block_entities: Vec::new(), // Пустой для минимального чанка
         }
+    }
+}
+
+impl Tickable for Chunk {
+    fn tick(&mut self, tick_number: u64) -> std::io::Result<()> {
+        // Логируем тик чанка (только для отладки)
+        log_world!(LogLevel::Trace, "Тик чанка ({}, {}): #{}", self.x, self.z, tick_number);
+        
+        // TODO: Здесь будет логика обновления чанка:
+        // - Рост растений
+        // - Обновление жидкостей
+        // - Физика блоков
+        
+        Ok(())
     }
 }
 

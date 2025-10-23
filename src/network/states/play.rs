@@ -2,6 +2,7 @@
 // Основное игровое состояние, где происходит вся игровая логика
 
 use crate::network::packet::{serverbound, clientbound};
+use crate::{log_gameplay, utils::LogLevel};
 use std::io::Result;
 
 /// Обработчик состояния Play
@@ -20,7 +21,7 @@ pub struct PlayHandler {
 impl PlayHandler {
     /// Создает новый обработчик Play состояния
     pub fn new(entity_id: i32, username: String, uuid: String) -> Self {
-        println!("Creating Play handler for player: {} (Entity ID: {})", username, entity_id);
+        log_gameplay!(LogLevel::Info, "Создание обработчика Play для игрока: {} (Entity ID: {})", username, entity_id);
         
         Self {
             entity_id,
@@ -33,12 +34,12 @@ impl PlayHandler {
     /// Обрабатывает Keep Alive пакет от клиента
     /// Возвращает Keep Alive ответ с тем же ID
     pub fn handle_keep_alive(&mut self, keep_alive: &serverbound::KeepAlive) -> Result<clientbound::KeepAlive> {
-        println!("Processing Keep Alive from {}: ID {}", self.username, keep_alive.keep_alive_id);
+        log_gameplay!(LogLevel::Debug, "Обработка Keep Alive от {}: ID {}", self.username, keep_alive.keep_alive_id);
 
         // Проверяем, что это ответ на наш последний keep alive
         if keep_alive.keep_alive_id != self.last_keep_alive_id {
-            println!("Warning: Keep Alive ID mismatch. Expected: {}, Got: {}", 
-                self.last_keep_alive_id, keep_alive.keep_alive_id);
+            log_gameplay!(LogLevel::Warn, "Несоответствие Keep Alive ID для {}. Ожидался: {}, Получен: {}", 
+                self.username, self.last_keep_alive_id, keep_alive.keep_alive_id);
         }
 
         // Генерируем новый keep alive ID
@@ -47,6 +48,8 @@ impl PlayHandler {
             .unwrap_or_default()
             .as_millis() as i64; // Изменено на i64
 
+        log_gameplay!(LogLevel::Debug, "Сгенерирован новый Keep Alive ID для {}: {}", self.username, self.last_keep_alive_id);
+
         Ok(clientbound::KeepAlive {
             keep_alive_id: self.last_keep_alive_id,
         })
@@ -54,7 +57,7 @@ impl PlayHandler {
 
     /// Обрабатывает неизвестные пакеты в Play состоянии
     pub fn handle_unknown_packet(&self, packet_id: i32) -> Result<()> {
-        println!("Received unknown packet in Play state from {}: ID 0x{:02X}", 
+        log_gameplay!(LogLevel::Warn, "Получен неизвестный пакет в состоянии Play от {}: ID 0x{:02X}", 
             self.username, packet_id);
         
         // В минимальной реализации просто игнорируем неизвестные пакеты
@@ -64,6 +67,8 @@ impl PlayHandler {
 
     /// Создает начальные пакеты для входа игрока в мир
     pub fn create_initial_packets(&self) -> Vec<Box<dyn crate::network::packet::Packet>> {
+        log_gameplay!(LogLevel::Info, "Создание начальных пакетов для входа игрока {} в мир", self.username);
+        
         let mut packets: Vec<Box<dyn crate::network::packet::Packet>> = Vec::new();
         
         // [Clientbound] Join Game - информация о мире и игроке
@@ -78,6 +83,7 @@ impl PlayHandler {
         };
         
         packets.push(Box::new(join_game) as Box<dyn crate::network::packet::Packet>);
+        log_gameplay!(LogLevel::Debug, "Добавлен пакет Join Game для игрока {}", self.username);
         
         // [Clientbound] Player Position and Look - начальная позиция игрока
         let position = clientbound::PlayerPositionAndLook {
@@ -91,7 +97,9 @@ impl PlayHandler {
         };
         
         packets.push(Box::new(position) as Box<dyn crate::network::packet::Packet>);
+        log_gameplay!(LogLevel::Debug, "Добавлен пакет Player Position and Look для игрока {}", self.username);
         
+        log_gameplay!(LogLevel::Info, "Создано {} начальных пакетов для игрока {}", packets.len(), self.username);
         packets
     }
 
